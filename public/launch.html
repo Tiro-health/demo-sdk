@@ -565,7 +565,9 @@
       // Event Listeners
       // ============================================
 
+      let loadedQuestionnaire = null;
       form.addEventListener("tiro-ready", (event) => {
+        loadedQuestionnaire = event.detail.questionnaire;
         console.log("Questionnaire loaded:", event.detail.questionnaire);
       });
 
@@ -656,41 +658,15 @@
           // Store QuestionnaireResponse
           localStorage.setItem(qrRef, JSON.stringify(response));
 
-          // Store Composition (dummy placeholder until extract returns one)
-          const compositionResource = composition || {
-            resourceType: "Composition",
-            id: compositionId,
-            status: "final",
-            type: {
-              coding: [
-                {
-                  system: "http://loinc.org",
-                  code: "18748-4",
-                  display: "Diagnostic imaging study",
-                },
-              ],
-            },
-            date: new Date().toISOString(),
-            title: "Radiology Report",
-            subject: { reference: patientRef },
-            author: [{ display: "Demo Radiologist" }],
-            section: [
-              {
-                title: "Findings",
-                text: {
-                  status: "generated",
-                  div: '<div xmlns="http://www.w3.org/1999/xhtml"><p>No acute findings. The examination is within normal limits.</p></div>',
-                },
-              },
-              {
-                title: "Impression",
-                text: {
-                  status: "generated",
-                  div: '<div xmlns="http://www.w3.org/1999/xhtml"><p>Normal study. No follow-up required.</p></div>',
-                },
-              },
-            ],
-          };
+          // Use the extracted Composition; otherwise build one from the answers
+          const compositionResource = composition || buildGenericComposition({
+            response,
+            questionnaire: questionnaire || loadedQuestionnaire,
+            patient: launchContext.patient,
+            patientRef,
+            clinicianName: params.get("clinicianName"),
+            language: params.get("language") || "en",
+          });
           localStorage.setItem(compositionRef, JSON.stringify(compositionResource));
 
           // Store Patient

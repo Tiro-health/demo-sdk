@@ -298,3 +298,125 @@ function buildTemplateExtractBundle(compositionBlueprint) {
     entry: [{ resource: compositionBlueprint }],
   };
 }
+
+// ============================================
+// Generic Composition builder
+// ============================================
+// Used when a template has no hand-written blueprint (or $extract returns no
+// Composition). Builds one section per top-level group from the answers in the
+// QuestionnaireResponse, so every template gets a readable PDF.
+
+function escapeHtml(value) {
+  return String(value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function formatAnswerValue(answer, language) {
+  if (answer.valueCoding) return answer.valueCoding.display || answer.valueCoding.code;
+  if (answer.valueString !== undefined) return answer.valueString;
+  if (answer.valueDecimal !== undefined) return String(answer.valueDecimal);
+  if (answer.valueInteger !== undefined) return String(answer.valueInteger);
+  if (answer.valueDate !== undefined) return answer.valueDate;
+  if (answer.valueDateTime !== undefined) return answer.valueDateTime.replace("T", " ").slice(0, 16);
+  if (answer.valueTime !== undefined) return answer.valueTime;
+  if (answer.valueBoolean !== undefined) {
+    const yesNo = { nl: ["ja", "nee"], fr: ["oui", "non"] }[language] || ["yes", "no"];
+    return answer.valueBoolean ? yesNo[0] : yesNo[1];
+  }
+  if (answer.valueQuantity) return `${answer.valueQuantity.value} ${answer.valueQuantity.unit || ""}`.trim();
+  if (answer.valueReference) return answer.valueReference.display || answer.valueReference.reference;
+  if (answer.valueAttachment) return answer.valueAttachment.title || "attachment";
+  return null;
+}
+
+function indexQuestionnaireItems(items, index = {}) {
+  for (const item of items || []) {
+    index[item.linkId] = item;
+    indexQuestionnaireItems(item.item, index);
+  }
+  return index;
+}
+
+// Renders answered items as HTML; returns "" when nothing below was answered.
+function renderResponseItems(items, qIndex, language, depth) {
+  let html = "";
+  for (const item of items || []) {
+    const text = item.text || qIndex[item.linkId]?.text || "";
+    const answers = item.answer || [];
+    const values = answers.map((a) => formatAnswerValue(a, language)).filter((v) => v !== null && v !== "");
+    // Child items can sit directly under the item (groups) or under an answer
+    const children = [...(item.item || []), ...answers.flatMap((a) => a.item || [])];
+    const childHtml = renderResponseItems(children, qIndex, language, depth + 1);
+
+    if (values.length > 0) {
+      const label = text ? `<strong>${escapeHtml(text)}:</strong> ` : "";
+      html += `<p>${label}${values.map(escapeHtml).join(", ")}</p>`;
+      html += childHtml;
+    } else if (childHtml) {
+      // Group with answered children: show its title as a subheading
+      html += text ? `<p><strong><em>${escapeHtml(text)}</em></strong></p>${childHtml}` : childHtml;
+    }
+  }
+  return html;
+}
+
+function buildGenericComposition({ response, questionnaire, patient, patientRef, clinicianName, language }) {
+  const qIndex = indexQuestionnaireItems(questionnaire?.item);
+  const sections = [];
+
+  for (const top of response.item || []) {
+    const title = top.text || qIndex[top.linkId]?.text || "";
+    const isGroup = (qIndex[top.linkId]?.type || (top.answer ? "" : "group")) === "group";
+    const html = isGroup
+      ? renderResponseItems(top.item, qIndex, language, 1)
+      : renderResponseItems([top], qIndex, language, 1);
+    if (!html) continue;
+    sections.push({
+      title: isGroup ? title : undefined,
+      text: { status: "generated", div: `<div xmlns="http://www.w3.org/1999/xhtml">${html}</div>` },
+    });
+  }
+
+  if (sections.length === 0) {
+    const empty = { nl: "Geen gegevens ingevuld.", fr: "Aucune donnée saisie." }[language] || "No data entered.";
+    sections.push({ text: { status: "generated", div: `<div xmlns="http://www.w3.org/1999/xhtml"><p>${empty}</p></div>` } });
+  }
+
+  const name = patient?.name?.[0];
+  const patientDisplay = name ? [name.family, (name.given || []).join(" ")].filter(Boolean).join(", ") : undefined;
+
+  // Patient header as the first section, so the PDF shows who the report is about
+  const labels = {
+    nl: { patient: "Patiënt", name: "Naam", birthDate: "Geboortedatum", id: "Patiënt-ID", author: "Auteur" },
+    fr: { patient: "Patient", name: "Nom", birthDate: "Date de naissance", id: "ID patient", author: "Auteur" },
+  }[language] || { patient: "Patient", name: "Name", birthDate: "Date of birth", id: "Patient ID", author: "Author" };
+  const headerRows = [
+    [labels.name, patientDisplay],
+    [labels.birthDate, patient?.birthDate],
+    [labels.id, patient?.identifier?.[0]?.value],
+    [labels.author, clinicianName],
+  ].filter(([, value]) => value);
+  if (headerRows.length > 0) {
+    const headerHtml = headerRows.map(([label, value]) => `<p><strong>${escapeHtml(label)}:</strong> ${escapeHtml(value)}</p>`).join("");
+    sections.unshift({
+      title: labels.patient,
+      text: { status: "generated", div: `<div xmlns="http://www.w3.org/1999/xhtml">${headerHtml}</div>` },
+    });
+  }
+  const reportTitle = (questionnaire?.title || questionnaire?.name || "Report").replace(/\s*\(copy\)\s*$/i, "");
+
+  return {
+    resourceType: "Composition",
+    id: crypto.randomUUID(),
+    status: "final",
+    type: { text: reportTitle },
+    date: new Date().toISOString(),
+    title: reportTitle,
+    subject: { reference: patientRef, ...(patientDisplay ? { display: patientDisplay } : {}) },
+    author: [{ display: clinicianName || "Demo clinician" }],
+    section: sections,
+  };
+}
