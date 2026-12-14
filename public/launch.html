@@ -495,6 +495,7 @@
       const patientGiven = (params.get("patientGiven") || "").trim();
       const patientFamily = (params.get("patientFamily") || "").trim();
       const patientBirthDate = (params.get("patientBirthDate") || "").trim();
+      const patientGender = (params.get("patientGender") || "").trim();
 
       const launchContext = {
         custom: paramResource,
@@ -516,6 +517,7 @@
               }
             : {}),
           ...(patientBirthDate ? { birthDate: patientBirthDate } : {}),
+          ...(patientGender ? { gender: patientGender } : {}),
         },
       };
       const patientId =

@@ -11,6 +11,7 @@ type EhrPatient = {
   id: string;
   given: string;
   family: string;
+  gender: 'female' | 'male';
   avatarUrl: string;
   birthDate: string;
   ageLabel: string;
@@ -30,9 +31,35 @@ type EhrPatient = {
 
 const EHR_PATIENTS: EhrPatient[] = [
   {
+    id: '19740322-JAN',
+    given: 'Sofie',
+    family: 'Janssens',
+    gender: 'female',
+    avatarUrl: 'https://randomuser.me/api/portraits/women/65.jpg',
+    birthDate: '1974-03-22',
+    ageLabel: '52 years',
+    weightKg: 68,
+    heightCm: 167,
+    encounterId: 'ENC-2026-00527',
+    encounterLabel: 'Robot-assisted laparoscopic hysterectomy',
+    encounterMeta: 'OR 3 • Elective procedure • Encounter ENC-2026-00527',
+    allergies: ['Amoxicillin'],
+    activeProblems: [
+      { since: '2026-09-02', label: 'Symptomatic uterine fibroids', status: 'Active' },
+      { since: '2025-05-17', label: 'Iron deficiency anemia', status: 'Active' },
+      { since: '2018-10-11', label: 'Hypothyroidism', status: 'Controlled' },
+    ],
+    notes: [
+      'Pre-op ultrasound shows enlarged uterus with multiple fibroids.',
+      'Pre-op hemoglobin 11.2 g/dL after iron supplementation.',
+      'Same-day discharge pathway discussed with patient.',
+    ],
+  },
+  {
     id: '19581201-PEE',
     given: 'Marc',
     family: 'Peeters',
+    gender: 'male',
     avatarUrl: 'https://randomuser.me/api/portraits/men/75.jpg',
     birthDate: '1958-12-01',
     ageLabel: '67 years',
@@ -57,6 +84,7 @@ const EHR_PATIENTS: EhrPatient[] = [
     id: '19600419-VDB',
     given: 'Luc',
     family: 'Van den Broeck',
+    gender: 'male',
     avatarUrl: 'https://randomuser.me/api/portraits/men/67.jpg',
     birthDate: '1960-04-19',
     ageLabel: '65 years',
@@ -80,6 +108,7 @@ const EHR_PATIENTS: EhrPatient[] = [
     id: '19590523-DSM',
     given: 'Jan',
     family: 'De Smet',
+    gender: 'male',
     avatarUrl: 'https://randomuser.me/api/portraits/men/61.jpg',
     birthDate: '1959-05-23',
     ageLabel: '66 years',
@@ -103,6 +132,7 @@ const EHR_PATIENTS: EhrPatient[] = [
     id: '19620315-MVR',
     given: 'Peter',
     family: 'Maes',
+    gender: 'male',
     avatarUrl: 'https://randomuser.me/api/portraits/men/68.jpg',
     birthDate: '1962-03-15',
     ageLabel: '63 years',
@@ -126,6 +156,7 @@ const EHR_PATIENTS: EhrPatient[] = [
     id: '19570708-LHC',
     given: 'Koen',
     family: 'Lemmens',
+    gender: 'male',
     avatarUrl: 'https://randomuser.me/api/portraits/men/71.jpg',
     birthDate: '1957-07-08',
     ageLabel: '68 years',
@@ -149,6 +180,7 @@ const EHR_PATIENTS: EhrPatient[] = [
     id: '19610511-RDM',
     given: 'Tom',
     family: 'Raes',
+    gender: 'male',
     avatarUrl: 'https://randomuser.me/api/portraits/men/73.jpg',
     birthDate: '1961-05-11',
     ageLabel: '64 years',
@@ -172,6 +204,7 @@ const EHR_PATIENTS: EhrPatient[] = [
     id: '19560430-VDW',
     given: 'Dirk',
     family: 'Verhoeven',
+    gender: 'male',
     avatarUrl: 'https://randomuser.me/api/portraits/men/79.jpg',
     birthDate: '1956-04-30',
     ageLabel: '69 years',
@@ -211,6 +244,11 @@ export function EhrPage() {
     patientGiven: selectedPatient.given,
     patientFamily: selectedPatient.family,
     patientBirthDate: selectedPatient.birthDate,
+    patientGender: selectedPatient.gender,
+    weightKg: String(selectedPatient.weightKg),
+    heightCm: String(selectedPatient.heightCm),
+    procedure: selectedPatient.encounterLabel,
+    allergies: selectedPatient.allergies.join(', '),
     encounterId: selectedPatient.encounterId,
     clinicianName,
     theme: 'light',
@@ -269,7 +307,7 @@ export function EhrPage() {
                   />
                   <div className="text-base font-semibold">{selectedPatient.family}, {selectedPatient.given}</div>
                 </div>
-                <div className="text-muted-foreground">DOB {selectedPatient.birthDate} • Male • {selectedPatient.ageLabel}</div>
+                <div className="text-muted-foreground">DOB {selectedPatient.birthDate} • {selectedPatient.gender === 'female' ? 'Female' : 'Male'} • {selectedPatient.ageLabel}</div>
               </section>
               <section className="rounded-xl border border-border/50 bg-white p-4">
                 <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t('allergies')}</div>
