@@ -45,7 +45,7 @@ export const DEMO_CONFIGS: Record<DemoType, DemoConfig> = {
     icon: Stethoscope,
     theme: 'light',
     basePath: '/ehr',
-    defaultTemplateUrl: 'http://templates.tiro.health/templates/11bc9b87d0744edb843ca6250ce24494',
+    defaultTemplateUrl: 'http://templates.tiro.health/templates/18daf17d4f5c4f989873d78049842023',
     tiroLabel: 'Tiro.health EHR Demo',
   },
 };
