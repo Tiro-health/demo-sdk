@@ -8,16 +8,47 @@ const SETTINGS_EVENT = 'demo:template-settings-changed';
 interface DemoTemplateSettings {
   defaultId: string;
   enabledIds: string[];
+  // Template ids this browser has seen. Templates added to the registry later
+  // are not in here, so they can be switched on automatically.
+  knownIds: string[];
 }
 
 type TemplateSettings = Record<DemoType, DemoTemplateSettings>;
 
+function getDefaultDemoSettings(demoType: DemoType): DemoTemplateSettings {
+  const ids = TEMPLATE_REGISTRY[demoType].map((t) => t.id);
+  return { defaultId: ids[0], enabledIds: ids, knownIds: ids };
+}
+
 function getDefaultSettings(): TemplateSettings {
   return {
-    pacs: { defaultId: TEMPLATE_REGISTRY.pacs[0].id, enabledIds: TEMPLATE_REGISTRY.pacs.map((t) => t.id) },
-    lis:  { defaultId: TEMPLATE_REGISTRY.lis[0].id,  enabledIds: TEMPLATE_REGISTRY.lis.map((t) => t.id) },
-    ehr:  { defaultId: TEMPLATE_REGISTRY.ehr[0].id,  enabledIds: TEMPLATE_REGISTRY.ehr.map((t) => t.id) },
+    pacs: getDefaultDemoSettings('pacs'),
+    lis: getDefaultDemoSettings('lis'),
+    ehr: getDefaultDemoSettings('ehr'),
   };
+}
+
+// Merge stored settings with the current registry: templates added since the
+// settings were saved are enabled, and if one of them is the registry's first
+// (default) template, it becomes the default.
+function mergeDemoSettings(
+  demoType: DemoType,
+  stored: Partial<DemoTemplateSettings> | undefined
+): DemoTemplateSettings {
+  const defaults = getDefaultDemoSettings(demoType);
+  if (!stored || !Array.isArray(stored.enabledIds)) return defaults;
+
+  const registryIds = defaults.knownIds;
+  // Settings saved before knownIds existed: treat the enabled templates as known
+  const knownIds = Array.isArray(stored.knownIds) ? stored.knownIds : stored.enabledIds;
+  const newIds = registryIds.filter((id) => !knownIds.includes(id));
+
+  const enabledIds = [...stored.enabledIds.filter((id) => registryIds.includes(id)), ...newIds];
+  let defaultId = stored.defaultId && registryIds.includes(stored.defaultId) ? stored.defaultId : defaults.defaultId;
+  if (newIds.includes(defaults.defaultId)) defaultId = defaults.defaultId;
+  if (!enabledIds.includes(defaultId)) enabledIds.unshift(defaultId);
+
+  return { defaultId, enabledIds, knownIds: registryIds };
 }
 
 // Cached snapshot — useSyncExternalStore requires a stable reference
@@ -32,12 +63,11 @@ function readSettings(): TemplateSettings {
     if (!stored) {
       cachedSettings = getDefaultSettings();
     } else {
-      const parsed = JSON.parse(stored) as Partial<TemplateSettings>;
-      const defaults = getDefaultSettings();
+      const parsed = JSON.parse(stored) as Partial<Record<DemoType, Partial<DemoTemplateSettings>>>;
       cachedSettings = {
-        pacs: { ...defaults.pacs, ...parsed.pacs },
-        lis:  { ...defaults.lis,  ...parsed.lis },
-        ehr:  { ...defaults.ehr,  ...parsed.ehr },
+        pacs: mergeDemoSettings('pacs', parsed.pacs),
+        lis: mergeDemoSettings('lis', parsed.lis),
+        ehr: mergeDemoSettings('ehr', parsed.ehr),
       };
     }
   } catch {
@@ -96,11 +126,7 @@ export function toggleDemoTemplate(demoType: DemoType, templateId: string, enabl
 
 export function resetDemoTemplateSettings(demoType: DemoType): void {
   const settings = readSettings();
-  const templates = TEMPLATE_REGISTRY[demoType];
-  settings[demoType] = {
-    defaultId: templates[0].id,
-    enabledIds: templates.map((t) => t.id),
-  };
+  settings[demoType] = getDefaultDemoSettings(demoType);
   saveSettings(settings);
 }
 
