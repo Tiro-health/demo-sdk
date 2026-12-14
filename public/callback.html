@@ -224,6 +224,52 @@
         }
       }
 
+      // ============================================
+      // Hospital logo in the PDF header
+      // ============================================
+      // The render service puts its default (tenant) logo in the page header.
+      // We hide that header and add our own running header with the hospital
+      // logo, embedded as a data URI (the service only allows data: images).
+      const HOSPITAL_LOGO_URL = "/branding/az-sint-jan-logo.png";
+
+      async function loadLogoDataUri(url) {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`Logo not found: ${url}`);
+        const blob = await res.blob();
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = reject;
+          reader.readAsDataURL(blob);
+        });
+      }
+
+      async function withHospitalLogo(composition) {
+        try {
+          const logo = await loadLogoDataUri(HOSPITAL_LOGO_URL);
+          const header =
+            "<style>" +
+            ".pdf-running-header{display:none}" +
+            ".hospital-header{position:running(hospitalHeader)}" +
+            ".hospital-header img{height:1.3cm}" +
+            "@page{@top-left{content:element(hospitalHeader)}}" +
+            "</style>" +
+            `<div class="hospital-header"><img src="${logo}" alt="" /></div>`;
+          const sections = composition.section || [];
+          if (sections.length === 0) return composition;
+          const first = sections[0];
+          const div = first.text?.div || '<div xmlns="http://www.w3.org/1999/xhtml"></div>';
+          const brandedDiv = div.replace(/^(<div[^>]*>)/, `$1${header}`);
+          return {
+            ...composition,
+            section: [{ ...first, text: { ...(first.text || {}), status: "generated", div: brandedDiv } }, ...sections.slice(1)],
+          };
+        } catch (err) {
+          console.warn("Hospital logo not applied:", err);
+          return composition;
+        }
+      }
+
       // PDF tab: render composition
       if (!compositionRef) {
         placeholderText.textContent = "No composition provided";
@@ -244,17 +290,18 @@
 
           console.log("Loaded resources for render:", body);
 
-          fetch(
-            `${SDC_BASE}/fhir/r5/Composition/$render?format=pdf`,
-            {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-                Accept: "application/pdf",
-              },
-              body: JSON.stringify(body),
-            },
-          )
+          withHospitalLogo(composition)
+            .then((brandedComposition) => {
+              body.composition = brandedComposition;
+              return fetch(`${SDC_BASE}/fhir/r5/Composition/$render?format=pdf`, {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                  Accept: "application/pdf",
+                },
+                body: JSON.stringify(body),
+              });
+            })
             .then((res) => {
               if (!res.ok) {
                 return res.text().then((text) => {
