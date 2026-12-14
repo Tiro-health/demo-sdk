@@ -24,7 +24,7 @@ export const TEMPLATE_REGISTRY: Record<DemoType, TemplateDefinition[]> = {
     { id: 'inline-basic', label: 'Inline basic template', inlineQuestionnaire: 'basic' },
   ],
   ehr: [
-    { id: 'ehr-template', label: 'EHR template', questionnaire: 'http://templates.tiro.health/templates/18daf17d4f5c4f989873d78049842023' },
+    { id: 'borstkanker', label: 'Borstkanker: staging en onderzoeken', questionnaire: 'http://templates.tiro.health/templates/18daf17d4f5c4f989873d78049842023' },
     { id: 'rarp', label: 'Operatieverslag RARP', questionnaire: 'http://templates.tiro.health/templates/11bc9b87d0744edb843ca6250ce24494' },
     { id: 'advanced', label: 'Advanced template', questionnaire: 'http://templates.tiro.health/templates/b18e0a6605bb437e90d54f8ec65eeb1d' },
   ],
